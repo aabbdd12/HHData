@@ -1,0 +1,13 @@
+/* the data files are encrypted: the common password opens them in the browser, nothing is sent */
+(()=>{const te=new TextEncoder(),fr=()=>document.documentElement.lang=="fr",d=document.createElement("dialog");
+d.innerHTML=`<form method="dialog"><h3></h3><p></p><input type="password" autocomplete="new-password"><p class="er"></p><div><button value="no"></button><button value="ok" class="p"></button></div></form>`;document.body.append(d);
+const q=s=>d.querySelector(s),[no,ok]=d.querySelectorAll("button");let cur=null,kept="";/* the password stays in the memory of this page only */
+async function open(name,pw){const r=await fetch("data/"+name+".lock",{cache:"no-cache"});if(!r.ok)throw Error("file");const b=new Uint8Array(await r.arrayBuffer()),k0=await crypto.subtle.importKey("raw",te.encode(pw),"PBKDF2",false,["deriveKey"]),k=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:b.slice(0,16),iterations:600000},k0,{name:"AES-GCM",length:256},false,["decrypt"]);
+let z;try{z=await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(16,28)},k,b.slice(28))}catch(e){throw Error("password")}
+return new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).blob()}
+window.openData=open;
+function save(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+function ask(name,msg){cur=name;q("h3").textContent=fr()?"Mot de passe du cours":"Password of the course";q("form>p").textContent=fr()?"Les données sont réservées aux étudiants du cours. Le mot de passe est dans le portail.":"The data are for the students of the course. The password is in the portal.";q(".er").textContent=msg||"";no.textContent=fr()?"Annuler":"Cancel";ok.textContent=fr()?"Télécharger":"Download";q("input").value="";if(!d.open)d.showModal();q("input").focus()}
+async function go(name,pw){ok.disabled=true;q(".er").textContent=fr()?"Un instant…":"One moment…";try{const b=await open(name,pw);kept=pw;if(d.open)d.close();save(name,b)}catch(e){kept="";ask(name,e.message=="password"?(fr()?"Ce mot de passe n'est pas le bon.":"This is not the right password."):(fr()?"Le fichier n'a pas pu être ouvert. Vérifiez la connexion.":"The file could not be opened. Check the connection."))}ok.disabled=false}
+no.type="button";no.onclick=()=>d.close();q("form").onsubmit=e=>{e.preventDefault();const v=q("input").value.trim();if(v)go(cur,v)};
+document.addEventListener("click",e=>{const a=e.target.closest("a[data-lock]");if(!a)return;e.preventDefault();kept?go(a.dataset.lock,kept):ask(a.dataset.lock)});addEventListener("pagehide",()=>{kept="";q("input").value="";if(d.open)d.close()})})();
